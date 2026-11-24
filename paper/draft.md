@@ -1,88 +1,82 @@
 # Door-State Sensing from Wi-Fi Beamforming Feedback: A Feasibility Study
 
-**Draft status:** final results incorporated. The reportable result is a different-day holdout using four five-minute captures collected on 24 November 2026. The raw capture files remain local and excluded from the repository.
+**Author:** Matthew Chen, Florida State University
 
-## Abstract (provisional)
+> The submission version of this paper is `paper/arxiv/main.tex` (AAAI two-column format, with `main.pdf`). This Markdown file is a readable copy of the same text and the same numbers.
 
-Wi-Fi beamforming feedback (BFM) is generated when a client reports channel information to an access point for transmit beamforming. This project investigates whether angle values decoded from BFM sent by an author's iPhone can distinguish an open door from a closed door. We implemented passive capture with an Intel AX211 monitor interface and extracted VHT compressed beamforming reports sent to a Ruckus access point. The final derived dataset contains the original 11,364 labeled reports and 10,794 newly collected reports in four five-minute single-state captures from a second day. A standardized nearest-centroid baseline trained on 75 windows from 23 November and tested on 39 windows from 24 November classified all held-out windows correctly: 20 closed and 19 open. The result is limited by separate single-state capture blocks and one phone/AP deployment, but it demonstrates a reproducible, session-held-out BFM door-state baseline.
+## Abstract
+
+Wi-Fi beamforming feedback (BFM) is the compressed channel report a client sends back to an access point (AP) during ordinary transmit-beamforming sounding. We ask whether the BFM sent by the author's own iPhone can tell an open door from a closed one. Using a laptop with an Intel AX211 adapter in monitor mode, we passively captured VHT compressed beamforming reports addressed to a Ruckus AP, decoded per-tone φ/ψ angles, cut them into 30 s windows, and trained a standardized nearest-centroid classifier. Trained on 75 windows from 23 November and tested on 39 windows from four captures on 24 November, it classified all 39 correctly (20 closed, 19 open). We then show that this result is fragile: training on 24 November and testing on 23 November gives 70.7%, and capture-level leave-one-out averages 38.6%. Every capture holds a single door state, so door state is confounded with capture time. We therefore present the work as a feasibility study with released data and code, not as evidence of robust door sensing.
 
 ## 1. Introduction
 
-Wi-Fi sensing uses changes in wireless channel measurements to infer physical conditions. CSI-based work has shown that Wi-Fi can capture subtle physiological signals, including breathing and heartbeat, for authentication (Li et al. 2026). Beamforming feedback offers a related sensing source: the client computes a compressed representation of the channel and returns it to the access point during ordinary sounding. BFMSense demonstrated sensing from BFM, including walking and breathing (Yi et al. 2024). BFMScan showed how to reconstruct angle-resolved profiles from compressed BFM and use them to distinguish target directions and motion (Li et al. 2026).
+Wi-Fi sensing infers physical conditions from how the wireless channel changes. CSI-based work shows how much the channel reveals: 2FiA reads a person's breathing and the weaker heartbeat beneath it and uses both to authenticate them (Li et al. 2026). CSI needs support from the receiver's hardware and driver. Beamforming feedback offers a related signal that a passive sniffer can see: a Wi-Fi 5 or Wi-Fi 6 client computes a compressed representation of the channel from the AP's sounding and sends it back as part of normal communication. BFMSense showed that this beamforming feedback matrix is a practical sensing signal and used it to track breathing and walking (Yi et al. 2024). BFMScan then derived the subspace structure of compressed BFM and recovered angle-resolved profiles from a single commodity device pair (Li et al. 2026).
 
-This project studies a modest binary task: classify whether a nearby door is open or closed from BFM sent by the author's own phone. The hypothesis is that the door changes the multipath channel between the access point and phone, which may alter the reported angle profile. A useful evaluation must distinguish the door effect from phone traffic, device placement, and time/session effects.
+This project takes one modest step along that path: capture BFM from my own phone, label it, and train a model to recognize something physical. The task is binary: is a nearby door open or closed? The hypothesis is that the door changes the multipath between the AP and the phone and so shifts the reported angles. A fair test must separate that effect from phone traffic, device placement, and capture time. Contributions: (i) a working passive capture and decoding setup for VHT BFM on an Intel AX211; (ii) 10 labeled captures and a released derived dataset; (iii) a session-held-out, different-day evaluation with a confusion matrix; (iv) an explicit account of where the result fails.
 
 ## 2. Background and Related Work
 
-CSI is estimated by Wi-Fi receivers and varies with environmental changes. 2FiA demonstrates the sensitivity of CSI for biometric inference (Li et al. 2026). BFM is different: it is a compressed channel representation sent by a beamformee after an AP sounding exchange. BFMSense established BFM as a practical sensing signal in commodity Wi-Fi (Yi et al. 2024). BFMScan develops an angle-resolved reconstruction pipeline for BFM (Li et al. 2026). This project uses Wireshark's VHT compressed beamforming dissector to extract per-tone φ and ψ values and tests a simple door-state classifier.
+CSI is estimated by the receiver for every packet and varies with the environment; 2FiA demonstrates its sensitivity to biometric signals. BFM differs in that the beamformee compresses its channel estimate into Givens-rotation angles, φ and ψ, one pair per subcarrier group, and transmits them in an action frame. Because the frame is sent in the clear, a monitor-mode sniffer can capture it without special firmware. BFMSense related BFM to CSI and demonstrated sensing on commodity Wi-Fi, and BFMScan built an angle-resolved reconstruction pipeline and an evaluation methodology for BFM sensing. We use Wireshark's VHT compressed-beamforming dissector to extract per-tone angles and test a deliberately simple classifier so that the evaluation, not the model, is the focus.
 
 ## 3. Data Collection
 
 ### 3.1 Equipment and setup
 
-The sniffer is an Ubuntu laptop with an Intel AX211 Wi-Fi 6E adapter using the `iwlwifi` driver. In-place conversion of the station interface did not reliably deliver frames. The working setup creates a separate `mon0` virtual monitor interface on `phy0`. Captures were made on channel 44 (primary 5220 MHz) with an 80 MHz monitor channel centered at 5210 MHz. The beamforming reports identify a Ruckus AP and the author's iPhone as beamformee. The monitor capture remains local; derived data includes only the author's phone BFM.
-
-The monitor radio width and the VHT report's indicated bandwidth are distinct. The inspected phone reports decode as VHT compressed feedback; nearly all carry 108 tone entries and one captured report had 52 tone entries. These correspond to different report bandwidth codes in Wireshark's dissector and are retained as a per-report field.
+The sniffer is an Ubuntu laptop with an Intel AX211 Wi-Fi 6E adapter (`iwlwifi`). Converting the station interface to monitor mode in place did not deliver frames reliably, so we create a separate virtual monitor interface, `mon0`, on the same PHY. The beamformee is the author's own Apple iPhone; the AP is a Ruckus unit in the author's apartment. All reports analyzed here were sent by the author's own device. The 23 November captures used channel 44 (5220 MHz) with an 80 MHz monitor channel centered at 5210 MHz. For the 24 November captures the phone was on channel 64 (5320 MHz), with the 80 MHz monitor channel centered at 5290 MHz. The monitor's tuned width and the bandwidth indicated inside each report are different quantities: nearly all phone reports carry 108 tone entries (40 MHz VHT feedback) and one carried 52, so report width is stored per report. Raw packet captures can contain other residents' traffic and are not released; only the phone's decoded reports are published, without MAC addresses.
 
 ### 3.2 Sessions and labels
 
-The original three 12-minute captures and four five-minute captures were collected on 23 November 2026. Session 1 used a different AP radio from sessions 2 and 3, and its only door note is “45: closed door.” That point observation does not establish the door state over an interval, so session 1 is retained as unlabeled data and excluded from the model windows. Sessions 2 and 3 use one recorded transition each. Four additional captures record one reported door state per file:
-
-| Session | Recorded label timeline | Extracted labeled BFM reports after 5 s transition margin |
+| Capture | Label | Reports (after 5 s transition margin) |
 |---|---|---:|
-| Day 1, session 2 | Closed 0–65 s; open 65–720 s (assumes no later change) | 648: 4 closed, 644 open |
-| Day 1, session 3 | Open 0–83 s; closed 83–720 s (assumes no later change) | 1,636: 76 open, 1,560 closed |
-| Day 1, env1 open | Open for 5 minutes | 1,504 |
-| Day 1, env1 closed | Closed for 5 minutes | 3,183 |
-| Day 1, env2 open | Open for 5 minutes | 2,303 |
-| Day 1, env2 closed | Closed for 5 minutes | 2,090 |
-| Day 3, pair 1 open | Open for 5 minutes | 2,577 |
-| Day 3, pair 1 closed | Closed for 5 minutes | 3,106 |
-| Day 3, pair 2 open | Open for 5 minutes | 2,341 |
-| Day 3, pair 2 closed | Closed for 5 minutes | 2,770 |
+| 23 Nov, session 2 | closed→open at 65 s | 648 |
+| 23 Nov, session 3 | open→closed at 83 s | 1,636 |
+| 23 Nov, env1 open / closed | 5 min each | 1,504 / 3,183 |
+| 23 Nov, env2 open / closed | 5 min each | 2,303 / 2,090 |
+| 24 Nov, pair 1 open / closed (held out) | 5 min each | 2,577 / 3,106 |
+| 24 Nov, pair 2 open / closed (held out) | 5 min each | 2,341 / 2,770 |
 
-The four new capture labels come from the user's state notes and filenames. Env1's open and closed files use different Ruckus AP radios; env2 uses the same radio for both states. This AP mismatch is a confound for env1. The raw PCAP files remain local because they can contain surrounding apartment Wi-Fi traffic.
+Labels after each transition in sessions 2 and 3 assume no further unreported change. A third 12-minute session has only a point note ("closed at 45 s") that does not define an interval, so its 916 reports are unlabeled and excluded from every model. Labels come from the author's notes and file names. In the first 23 November pair (env1) the open and closed captures used different AP radios, and in all single-state captures the door state is perfectly correlated with the capture file.
 
 ## 4. Method
 
-The extractor selects VHT compressed beamforming reports by frame subtype and the locally supplied phone transmitter and AP receiver addresses. It parses each report's SCIDX, φ11, and ψ21 values and maps the quantized angle codes to degrees. MAC addresses are used only as local filters and are not written to derived data.
+**Decoding.** The extractor selects VHT compressed beamforming reports by frame type and by locally supplied phone-transmitter and AP-receiver addresses, parses each report's subcarrier indices, φ11 and ψ21 codes, and maps them to angles (φ = 2π(c+½)/64, ψ = (π/2)(c+½)/16). Addresses serve only as local filters.
 
-For exploratory modeling, reports are grouped into non-overlapping 30-second windows. Per-report features summarize circular φ and ψ behavior over the lower and upper halves of the tone sequence; window features aggregate these summaries. Windows with fewer than five reports or less than 80% label purity are dropped. A nearest-centroid baseline standardizes using only the training session and holds out an entire session.
+**Windows and features.** Reports are grouped into non-overlapping 30 s windows within each capture. For each report we compute, separately over the lower and upper half of the tone sequence, the circular mean of φ (mean sin and mean cos) and the mean and standard deviation of ψ. A window's features are the mean and standard deviation of these per-report values (8 per-report quantities → 16 window features, standardized with training statistics only). Windows with fewer than five reports or under 80% label purity are dropped, leaving 114 windows.
 
-## 5. Results and Evaluation
+**Classifier and splits.** A standardized nearest-centroid classifier: one centroid per class in the standardized feature space, each test window assigned to the nearest. Splits are always by whole capture. The reported evaluation trains on all 75 windows from 23 November and tests on all 39 windows from the four 24 November captures.
 
-The capture pipeline reported 389,492 packets with zero drops for session 1, 827,793 packets with zero drops for session 2, and approximately 925,000 packets for session 3; all available dumpcap summaries reported zero drops. The three project captures produced 916, 655, and 1,667 iPhone BFM reports, respectively; session 1 is unlabeled. The parser retained 648 and 1,636 reports in sessions 2 and 3 after excluding transition margins. Session 1 also yielded 78 NDPA frames overall, but this count is not treated as a door-state label or model result.
+## 5. Evaluation
 
-The final 30-second dataset contains 114 windows. The reportable split trains only on 75 windows from 23 November and holds out all 39 windows from the four 24 November captures. Training has 39 closed and 36 open windows; test has 20 closed and 19 open windows. The test captures use the same observed Ruckus BSSID and the same phone transmitter address. The standardized nearest-centroid baseline yields the confusion matrix below (actual rows, predicted columns): closed [20, 0] and open [0, 19], for 39/39 correct (100.0%).
+### 5.1 Different-day holdout
 
-![Different-day holdout confusion matrix](figures/day3_holdout_confusion_matrix.svg)
+The training set has 39 closed and 36 open windows; the test set has 20 closed and 19 open. The classifier made no errors: 39 of 39 windows correct (100.0%). Confusion matrix (rows actual, columns predicted): closed [20, 0], open [0, 19]. With 39 test windows the two-sided 95% Clopper–Pearson lower bound is about 91%, and the windows come from four captures, so they are not independent samples.
 
-The older capture-level leave-one-session-out diagnostic remains variable because many individual captures contain only one class. It is retained in `data/derived/final_loso.json` as a failure and generalization diagnostic, not as the reported result.
+![Confusion matrix](arxiv/figures/confusion_holdout.pdf)
 
-![Session 2 exploratory phi heatmap](figures/session2_phi_heatmap.svg)
+### 5.2 Where it fails
 
-![Session 3 exploratory phi heatmap](figures/session3_phi_heatmap.svg)
+- **Reverse direction.** Training on the four 24 November captures (39 windows) and testing on all 23 November windows (75) gives 70.7%: 19 of 39 closed windows correct (20 called open) and 34 of 36 open correct. (`data/derived/reverse_day_holdout.json`)
+- **Leave one capture out.** Holding out each of the ten labeled captures in turn gives a mean fold accuracy of 38.6%, ranging from 0% to 100%. Nearly every fold contains one class. The 24 November pair-2 open capture scores 0% even with its closed counterpart and every other capture in training. (`data/derived/final_loso.json`)
+- **Same-AP-radio training.** Training only on the two 23 November env2 captures (one AP radio for both states) and testing on the other eight captures gives 54.3%: 18 of 49 closed and 33 of 45 open windows correct. (`data/derived/env2_train_only_diagnostic.json`)
 
-![Session 1 unlabeled phi heatmap](figures/session1_phi_heatmap.svg)
+![Leave-one-capture-out accuracy](arxiv/figures/loso_accuracy.pdf)
 
-![Same-day env2 open capture phi heatmap](figures/day1_env2_open_phi_heatmap.svg)
+![Phi heatmaps, 24 Nov pair 2](arxiv/figures/phi_heatmaps.pdf)
 
-![Same-day env2 closed capture phi heatmap](figures/day1_env2_closed_phi_heatmap.svg)
+The heatmaps are descriptive only; the two states are separate files, so differences cannot be attributed to the door alone.
 
-Session 1's heatmap is descriptive only. The “45: closed door” note is a point observation and is not used to label a time interval.
+## 6. Discussion and Limitations
 
-## 6. Limitations
-
-The final holdout uses a different day, but each file still contains a single state. Time, traffic intensity, and unrecorded environmental changes can therefore correlate with the label. The experiment also uses one iPhone, one Ruckus BSSID, and one apartment geometry; it does not show cross-device or cross-location generalization. Report rates vary with traffic and sounding behavior. A stronger follow-up would alternate states within each capture while recording every transition, repeat the protocol over more days, and evaluate on a separately collected balanced day.
+BFM from a commodity phone is clearly capturable and decodable, and a simple model separates open from closed on one different-day split, but the evidence does not yet show a door signature. (1) Every held-out capture contains a single state, so time, traffic intensity, phone placement, and unrecorded changes can all correlate with the label; the only within-capture transitions are in two 23 November sessions, with assumed post-transition labels. (2) One iPhone, one Ruckus AP, one apartment. The 24 November captures also used a different channel (64 versus 44), so the forward result crosses an RF-configuration change that is not controlled for. (3) The reverse-direction and leave-one-capture-out results show high sensitivity to the training set. (4) Report rates vary with traffic and sounding behavior (roughly 1 to 10 reports/s across captures), and the classifier ignores timing. A stronger follow-up would alternate door states within each capture with logged transitions, repeat the protocol over more days and radios, and evaluate on a balanced held-out day with confidence intervals.
 
 ## 7. Conclusion
 
-The work verifies that an Intel AX211 with a separate monitor interface can capture the author's phone's VHT BFM and that per-tone angles can be extracted. A 23-to-24 November session-held-out test achieved 100.0% accuracy on 39 balanced windows. This is promising evidence for this deployment, while the single-state capture blocks and single-location setup limit the claim to a feasibility study. The repository provides the labeled derived data, capture and recovery scripts, feature pipeline, evaluation output, and figures needed to reproduce the result.
+We captured and decoded VHT compressed beamforming feedback from the author's iPhone with an Intel AX211 and used it to classify door state. A nearest-centroid model trained on 23 November and tested on 24 November was perfect on 39 windows, but reversing the split, leaving out single captures, and restricting training to one AP radio all degrade it sharply. The pipeline works and the result is promising but unproven. Code, labeled derived data, scripts, and evaluation outputs are in the project repository.
 
 ## References
 
-Li, Bofan, Zhankai Ye, Weikuan Yu, Yongning Tang, and Xin Liu. 2026. “2FiA: Towards WiFi Sensing-Based Authentication with Unique Biometrics.” IEEE Symposium on Security and Privacy.
+Li, Bofan, Zhankai Ye, Weikuan Yu, Yongning Tang, and Xin Liu. 2026. "2FiA: Towards WiFi Sensing-Based Authentication with Unique Biometrics." *2026 IEEE Symposium on Security and Privacy (SP)*, 1618–1634. doi:10.1109/SP63933.2026.00087.
 
-Yi, Enze, Dan Wu, Jie Xiong, Fusang Zhang, Kai Niu, Wenwei Li, and Daqing Zhang. 2024. “BFMSense: WiFi Sensing Using Beamforming Feedback Matrix.” USENIX NSDI.
+Yi, Enze, Dan Wu, Jie Xiong, Fusang Zhang, Kai Niu, Wenwei Li, and Daqing Zhang. 2024. "BFMSense: WiFi Sensing Using Beamforming Feedback Matrix." *NSDI 24*, 1697–1712.
 
-Li, Bofan, Zhuoyuan Liu, Zhankai Ye, Weikuan Yu, and Xin Liu. 2026. “BFMScan: Enabling Explicit Angle-Resolved Sensing via Beamforming Feedback Matrix.” IMWUT/UbiComp.
+Li, Bofan, Zhuoyuan Liu, Zhankai Ye, Weikuan Yu, and Xin Liu. 2026. "BFMScan: Enabling Explicit Angle-Resolved Sensing via Beamforming Feedback Matrix." *Proc. ACM IMWUT* 10(3), Article 122. doi:10.1145/3832009.

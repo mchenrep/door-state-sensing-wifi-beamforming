@@ -1,7 +1,6 @@
 # Door State Sensing from Wi-Fi Beamforming Feedback
 
-**Name:** (your name here)
-
+**Name:** Matthew Chen
 **arXiv link:** (paste it here once your paper is posted)
 
 ## What my model recognizes

@@ -1,12 +1,13 @@
-# Paper outline — draft plan
+# Paper outline (final structure)
 
-1. Abstract: provisional, update after the different-day held-out evaluation.
-2. Introduction: Wi-Fi sensing motivation; distinguish CSI from compressed BFM feedback; state the door open/closed task.
-3. Background and related work: cite 2FiA, BFMSense, and BFMScan.
-4. Data collection: AX211 monitor, separate `mon0`, Ruckus AP, iPhone beamformee, channel 44, 80 MHz monitor tune, door geometry, workload, and timestamp labeling.
-5. Method: decode per-tone VHT feedback angles; form fixed-duration windows; report the classifier only after balanced labeled sessions exist.
-6. Evaluation: include clearly marked same-day exploratory diagnostics; final result must split by whole day and include confusion matrix, class counts, and failure cases.
-7. Limitations: current captures are same-day, labels are sparse/inferred after a single transition, and session/class imbalance is severe.
-8. Discussion and conclusion.
+Submission source: `paper/arxiv/main.tex` (AAAI two-column, ≤7 pages excluding references; the preview build is 4 pages).
 
-Do not present the same-day 95% result as final. Update the abstract and evaluation after a balanced different-day session is captured and held out. Keep all figures tied to the author's own derived data.
+1. **Abstract.** Task, setup, 39/39 different-day result, then the three stress checks (reverse split 70.7%, leave-one-capture-out mean 38.6%) and the single-state confound.
+2. **Introduction.** CSI sensing (2FiA) → BFM as a passive sensing signal (BFMSense, BFMScan) → this project's door open/closed task; contributions.
+3. **Background and related work.** CSI vs. compressed BFM (φ/ψ Givens angles); the three required papers; why a simple classifier.
+4. **Data collection.** AX211 + separate `mon0`; iPhone beamformee, Ruckus AP; channel 44 (23 Nov) and channel 64 (24 Nov), 80 MHz monitor; 10 labeled captures, label sources and assumptions; privacy handling.
+5. **Method.** VHT angle decoding; 30 s windows; 8 per-report → 16 window features; standardized nearest centroid; whole-capture splits.
+6. **Evaluation.** Different-day holdout and confusion matrix (39/39); failure analysis: reverse direction, leave-one-capture-out, same-AP-radio training; φ heatmaps (descriptive).
+7. **Discussion and limitations.** Single-state captures confound label with time; one phone/AP/apartment; channel change between days; training-set sensitivity; next steps (alternating states, more days/radios).
+8. **Conclusion.** Pipeline works; result promising but unproven.
+9. **Reproducibility.** Scripts → `data/derived/` files → figures.
