@@ -1,0 +1,34 @@
+{
+  "status": "reverse_day_diagnostic",
+  "method": "standardized nearest centroid",
+  "test_sessions": [
+    "day1-env1-closed",
+    "day1-env1-open",
+    "day1-env2-closed",
+    "day1-env2-open",
+    "day1-session2",
+    "day1-session3"
+  ],
+  "train_windows": 39,
+  "test_windows": 75,
+  "train_class_counts": {
+    "closed": 20,
+    "open": 19
+  },
+  "test_class_counts": {
+    "closed": 39,
+    "open": 36
+  },
+  "confusion_matrix_actual_rows_predicted_columns": {
+    "closed": {
+      "closed": 19,
+      "open": 20
+    },
+    "open": {
+      "closed": 2,
+      "open": 34
+    }
+  },
+  "accuracy": 0.7066666666666667,
+  "warning": "Reverse direction: trained on the four 24 November captures, tested on all 23 November captures."
+}

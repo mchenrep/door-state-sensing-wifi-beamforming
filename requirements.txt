@@ -1,2 +1,3 @@
-# Data extraction and exploratory baseline use Python standard library plus tshark.
-# Optional plotting/model libraries can be added after the next collection sessions.
+# Everything except make_paper_figures.py uses the Python standard library (plus tshark for PCAP decoding).
+matplotlib
+numpy

@@ -1,0 +1,36 @@
+{
+  "status": "diagnostic_env2_only_train",
+  "method": "standardized nearest centroid",
+  "test_sessions": [
+    "day1-env1-closed",
+    "day1-env1-open",
+    "day1-session2",
+    "day1-session3",
+    "day3-pair1-closed",
+    "day3-pair1-open",
+    "day3-pair2-closed",
+    "day3-pair2-open"
+  ],
+  "train_windows": 20,
+  "test_windows": 94,
+  "train_class_counts": {
+    "closed": 10,
+    "open": 10
+  },
+  "test_class_counts": {
+    "closed": 49,
+    "open": 45
+  },
+  "confusion_matrix_actual_rows_predicted_columns": {
+    "closed": {
+      "closed": 18,
+      "open": 31
+    },
+    "open": {
+      "closed": 12,
+      "open": 33
+    }
+  },
+  "accuracy": 0.5425531914893617,
+  "warning": "Trained only on the two 23 November env2 captures (same AP radio for both states); tested on the 24 Nov captures plus other 23 Nov captures."
+}
