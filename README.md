@@ -2,7 +2,7 @@
 
 **Name:** Matthew Chen
 
-**arXiv link:** (paste it here once your paper is posted)
+**arXiv link:** submit/8423337 (on hold)
 
 ## What my model recognizes
 
